@@ -3,7 +3,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, useRef, type FormEvent } from "react";
 import VendorSidebar from "@/components/dashboard/VendorSidebar";
 import {
   Plus,
@@ -20,6 +20,11 @@ import {
   ToggleLeft,
   ToggleRight,
   AlertTriangle,
+  UploadCloud,
+  Camera,
+  CheckCircle2,
+  LoaderCircle,
+  Link as LinkIcon,
 } from "lucide-react";
 import { messageFromError, notify } from "@/lib/toast";
 
@@ -42,10 +47,22 @@ const getStatusLabel = (status: MenuStatus) =>
   status.charAt(0).toUpperCase() + status.slice(1);
 
 const isValidImageUrl = (imageUrl: string) => {
+  if (!imageUrl || typeof imageUrl !== "string") return false;
+  if (imageUrl.startsWith("/uploads/") || imageUrl.startsWith("blob:") || imageUrl.startsWith("data:")) return true;
   try {
     const url = new URL(imageUrl);
-    const allowedHosts = ["i.ibb.co", "i.ibb.co.com", "images.unsplash.com"];
-    return url.protocol === "https:" && allowedHosts.includes(url.hostname);
+    const allowedHosts = [
+      "i.ibb.co",
+      "i.ibb.co.com",
+      "images.unsplash.com",
+      "localhost",
+      "127.0.0.1",
+      "pizzahub-server-ten.vercel.app",
+    ];
+    return (
+      (url.protocol === "https:" || url.protocol === "http:") &&
+      allowedHosts.includes(url.hostname)
+    );
   } catch {
     return false;
   }
@@ -72,6 +89,12 @@ export default function VendorMenuPage() {
   const [deleting, setDeleting] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState("");
+
+  // Photo Upload States
+  const [uploadMethod, setUploadMethod] = useState<"file" | "url">("file");
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [imagePreview, setImagePreview] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -183,6 +206,102 @@ export default function VendorMenuPage() {
     return matchesSearch && matchesFilter;
   });
 
+  const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      notify.error("Please select a valid image file (JPG, PNG, WebP).");
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      notify.error("Image file is too large. Maximum allowed size is 5MB.");
+      return;
+    }
+
+    try {
+      setUploadingImage(true);
+
+      // Create a local preview immediately for instant visual feedback
+      const localUrl = URL.createObjectURL(file);
+      setImagePreview(localUrl);
+
+      let finalUrl = "";
+
+      // 1. Upload directly to ImgBB from browser
+      const imgbbKey =
+        process.env.NEXT_PUBLIC_IMGBB_API_KEY ||
+        "791b23ab6f31150a1f3a44ac96208dd0";
+
+      if (imgbbKey) {
+        try {
+          const imgbbData = new FormData();
+          imgbbData.append("image", file);
+
+          const imgbbResponse = await fetch(
+            `https://api.imgbb.com/1/upload?key=${imgbbKey}`,
+            {
+              method: "POST",
+              body: imgbbData,
+            }
+          );
+
+          const resJson = await imgbbResponse.json();
+
+          if (
+            resJson.success &&
+            (resJson.data?.display_url || resJson.data?.url)
+          ) {
+            finalUrl = resJson.data.display_url || resJson.data.url;
+          }
+        } catch (imgbbErr) {
+          console.warn("Direct browser upload to ImgBB failed, trying backend upload route...", imgbbErr);
+        }
+      }
+
+      // 2. If direct ImgBB attempt didn't produce URL, fallback to backend /api/upload
+      if (!finalUrl) {
+        const uploadData = new FormData();
+        uploadData.append("image", file);
+
+        const response = await fetch("/api/upload", {
+          method: "POST",
+          credentials: "include",
+          body: uploadData,
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success || !data.url) {
+          throw new Error(data.message || "Failed to upload image.");
+        }
+
+        finalUrl = data.url;
+      }
+
+      setFormData((prev) => ({ ...prev, image: finalUrl }));
+      setImagePreview(finalUrl);
+      notify.success("Photo uploaded to ImgBB successfully!");
+    } catch (err) {
+      notify.error(messageFromError(err, "Failed to upload photo from PC."));
+      setImagePreview(formData.image || "");
+    } finally {
+      setUploadingImage(false);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = "";
+      }
+    }
+  };
+
+  const handleRemoveImage = () => {
+    setImagePreview("");
+    setFormData((prev) => ({ ...prev, image: "" }));
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
   const openAddForm = () => {
     setEditingItem(null);
     setFormData({
@@ -192,6 +311,8 @@ export default function VendorMenuPage() {
       price: "",
       image: "",
     });
+    setImagePreview("");
+    setUploadMethod("file");
     setError("");
     setShowForm(true);
   };
@@ -205,6 +326,12 @@ export default function VendorMenuPage() {
       price: String(item.price),
       image: item.image || "",
     });
+    setImagePreview(item.image || "");
+    setUploadMethod(
+      item.image?.startsWith("http") && !item.image.includes("localhost")
+        ? "url"
+        : "file"
+    );
     setError("");
     setShowForm(true);
   };
@@ -503,6 +630,10 @@ export default function VendorMenuPage() {
                           src={item.image}
                           alt={item.name}
                           fill
+                          unoptimized={
+                            item.image.includes("localhost") ||
+                            item.image.startsWith("/uploads/")
+                          }
                           sizes="(max-width: 768px) 100vw, 33vw"
                           loading="eager"
                           className="object-cover"
@@ -725,19 +856,146 @@ export default function VendorMenuPage() {
                 />
               </div>
 
+              {/* Pizza Photo: PC Upload or URL */}
               <div>
-                <label className="mb-2 block text-xs font-semibold text-[#526153]">
-                  Image URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://example.com/pizza.jpg"
-                  value={formData.image}
-                  onChange={(event) =>
-                    setFormData({ ...formData, image: event.target.value })
-                  }
-                  className={inputClass}
-                />
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="text-xs font-semibold text-[#526153]">
+                    Pizza Photo <span className="text-[#8A887B]">(Optional)</span>
+                  </label>
+
+                  {/* Method Toggle */}
+                  <div className="flex rounded-lg bg-[#EAE5D7] p-0.5 text-[11px] font-semibold">
+                    <button
+                      type="button"
+                      onClick={() => setUploadMethod("file")}
+                      className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                        uploadMethod === "file"
+                          ? "bg-white text-[#172B25] shadow-xs"
+                          : "text-[#777568] hover:text-[#172B25]"
+                      }`}
+                    >
+                      <UploadCloud size={13} /> Upload from PC
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setUploadMethod("url")}
+                      className={`flex items-center gap-1 rounded-md px-2.5 py-1 transition ${
+                        uploadMethod === "url"
+                          ? "bg-white text-[#172B25] shadow-xs"
+                          : "text-[#777568] hover:text-[#172B25]"
+                      }`}
+                    >
+                      <LinkIcon size={12} /> Image URL
+                    </button>
+                  </div>
+                </div>
+
+                {uploadMethod === "file" ? (
+                  <div>
+                    {/* Hidden Native File Input */}
+                    <input
+                      type="file"
+                      ref={fileInputRef}
+                      accept="image/png,image/jpeg,image/jpg,image/webp,image/gif"
+                      onChange={handleFileUpload}
+                      className="hidden"
+                    />
+
+                    {uploadingImage ? (
+                      <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-[#71866B] bg-[#42634D]/5 p-6 text-center">
+                        <LoaderCircle
+                          size={28}
+                          className="animate-spin text-[#42634D]"
+                        />
+                        <p className="mt-2 text-xs font-semibold text-[#29483A]">
+                          Uploading photo from your PC...
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#777568]">
+                          Please wait a moment.
+                        </p>
+                      </div>
+                    ) : imagePreview ? (
+                      <div className="overflow-hidden rounded-2xl border border-[#DED8C9] bg-[#F2EBDD] p-3">
+                        <div className="relative h-44 w-full overflow-hidden rounded-xl bg-black/5">
+                          <img
+                            src={imagePreview}
+                            alt="Pizza preview"
+                            className="h-full w-full object-cover"
+                          />
+                          <span className="absolute left-2.5 top-2.5 inline-flex items-center gap-1 rounded-full bg-emerald-600/90 px-2.5 py-1 text-[10px] font-bold text-white shadow-xs backdrop-blur-xs">
+                            <CheckCircle2 size={12} /> Photo Ready
+                          </span>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-between gap-2 px-1">
+                          <p className="truncate text-xs font-medium text-[#777568]">
+                            Photo selected from PC
+                          </p>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => fileInputRef.current?.click()}
+                              className="inline-flex items-center gap-1 rounded-lg border border-[#DED8C9] bg-white px-3 py-1.5 text-xs font-semibold text-[#29483A] transition hover:bg-[#FBF8F1]"
+                            >
+                              <Camera size={13} /> Change
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleRemoveImage}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-100"
+                            >
+                              <Trash2 size={13} /> Remove
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        onClick={() => fileInputRef.current?.click()}
+                        className="group flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#DED8C9] bg-[#FBF8F1] p-7 text-center transition hover:border-[#71866B] hover:bg-[#F4EFE6]"
+                      >
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#42634D]/10 text-[#42634D] transition group-hover:scale-105 group-hover:bg-[#42634D] group-hover:text-white">
+                          <UploadCloud size={24} />
+                        </div>
+                        <p className="mt-3 text-xs font-bold text-[#172B25]">
+                          Click to upload photo from your PC
+                        </p>
+                        <p className="mt-1 text-[11px] text-[#8A887B]">
+                          Supports JPG, PNG, WebP or GIF (Max 5MB)
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div>
+                    <input
+                      type="url"
+                      placeholder="https://example.com/pizza.jpg"
+                      value={formData.image}
+                      onChange={(event) => {
+                        setFormData({ ...formData, image: event.target.value });
+                        setImagePreview(event.target.value);
+                      }}
+                      className={inputClass}
+                    />
+
+                    {formData.image && (
+                      <div className="mt-3 overflow-hidden rounded-xl border border-[#DED8C9] p-2">
+                        <div className="relative h-32 w-full overflow-hidden rounded-lg bg-black/5">
+                          <img
+                            src={formData.image}
+                            alt="URL preview"
+                            onError={(e) => {
+                              (e.target as HTMLElement).style.display = "none";
+                            }}
+                            className="h-full w-full object-cover"
+                          />
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-col-reverse gap-3 border-t border-[#DED8C9] pt-5 sm:flex-row sm:justify-end">

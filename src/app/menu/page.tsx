@@ -463,6 +463,10 @@ export default function MenuPage() {
                       src={item.image}
                       alt={item.name}
                       fill
+                      unoptimized={Boolean(
+                        item.image.includes("localhost") ||
+                        item.image.startsWith("/uploads/")
+                      )}
                       sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                       className="object-cover transition duration-500 group-hover:scale-105"
                     />

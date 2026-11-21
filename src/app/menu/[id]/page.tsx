@@ -262,6 +262,10 @@ function PizzaDetailsContent() {
                 alt={pizza.name}
                 fill
                 priority
+                unoptimized={Boolean(
+                  pizza.image.includes("localhost") ||
+                  pizza.image.startsWith("/uploads/")
+                )}
                 sizes="(max-width: 1024px) 100vw, 50vw"
                 className="object-cover"
               />
