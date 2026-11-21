@@ -15,6 +15,11 @@ import {
   ArrowLeft,
   Filter,
   X,
+  Crown,
+  Sparkles,
+  ToggleLeft,
+  ToggleRight,
+  AlertTriangle,
 } from "lucide-react";
 import { messageFromError, notify } from "@/lib/toast";
 
@@ -48,6 +53,13 @@ const isValidImageUrl = (imageUrl: string) => {
 
 export default function VendorMenuPage() {
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [subscription, setSubscription] = useState<{
+    plan: string;
+    isPremium: boolean;
+    expiresAt: string | null;
+    activeItems: number;
+    freePlanLimit: number;
+  } | null>(null);
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
 
@@ -58,6 +70,7 @@ export default function VendorMenuPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
@@ -89,6 +102,9 @@ export default function VendorMenuPage() {
       }
 
       setMenuItems(data.menuItems || []);
+      if (data.subscription) {
+        setSubscription(data.subscription);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -103,6 +119,50 @@ export default function VendorMenuPage() {
   useEffect(() => {
     loadMenuItems();
   }, []);
+
+  const isPremium = subscription?.isPremium ?? false;
+
+  const toggleAvailability = async (item: MenuItem) => {
+    try {
+      setTogglingId(item._id);
+
+      const response = await fetch(`/api/menu/${item._id}`, {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          isAvailable: !item.isAvailable,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.success) {
+        if (data.code === "FREE_PLAN_LIMIT_REACHED") {
+          notify.error(
+            "Free Plan allows only 3 active pizzas. Upgrade to Premium for unlimited publishing!",
+            "free-plan-limit"
+          );
+          return;
+        }
+        throw new Error(data.message || "Unable to update availability.");
+      }
+
+      await loadMenuItems();
+      notify.success(
+        item.isAvailable
+          ? "Item paused from customer view."
+          : "Item published and active for customers!",
+        "menu-toggle-success"
+      );
+    } catch (err) {
+      notify.error(messageFromError(err, "Failed to change availability."));
+    } finally {
+      setTogglingId(null);
+    }
+  };
 
   const activeItems = menuItems.filter(
     (item) => item.status === "approved" && item.isAvailable
@@ -315,23 +375,68 @@ export default function VendorMenuPage() {
               ))}
             </div>
 
-            {/* Free Plan Notice */}
-            <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#D9C7A7] bg-[#F4EBDD] p-5 sm:flex-row sm:items-center">
-              <div>
-                <p className="font-bold text-[#6F542F]">
-                  Free Plan: {activeItems}/3 Active Menu Items
-                </p>
-                <p className="mt-1 text-xs leading-5 text-[#8B7555]">
-                  Only approved and available items count toward your free plan limit.
-                </p>
+            {/* Subscription Plan Notice */}
+            {isPremium ? (
+              <div className="flex flex-col justify-between gap-4 rounded-2xl border border-[#42634D]/30 bg-[#172B25] p-5 text-white sm:flex-row sm:items-center">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#C69B62]/20 text-[#D6B47C]">
+                    <Crown size={22} />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-bold text-white">
+                        Premium Plan Active
+                      </p>
+                      <span className="rounded-full bg-[#C69B62] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#172B25]">
+                        Unlimited
+                      </span>
+                    </div>
+                    <p className="mt-0.5 text-xs text-white/70">
+                      Your restaurant can publish unlimited pizzas with priority visibility.
+                    </p>
+                  </div>
+                </div>
+                <Link
+                  href="/dashboard/vendor/subscription"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#C69B62] px-4 py-2.5 text-xs font-bold text-[#172B25] hover:bg-[#d4a86f]"
+                >
+                  Manage Subscription
+                </Link>
               </div>
-              <Link
-                href="/dashboard/vendor/subscription"
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#172B25] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#29483A]"
+            ) : (
+              <div
+                className={`flex flex-col justify-between gap-4 rounded-2xl border p-5 sm:flex-row sm:items-center ${
+                  activeItems >= 3
+                    ? "border-amber-300 bg-amber-50"
+                    : "border-[#D9C7A7] bg-[#F4EBDD]"
+                }`}
               >
-                Upgrade Plan
-              </Link>
-            </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <p className="font-bold text-[#6F542F]">
+                      Free Plan: {activeItems}/3 Active Menu Items
+                    </p>
+                    {activeItems >= 3 && (
+                      <span className="rounded-full bg-amber-200 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
+                        Limit Reached
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-[#8B7555]">
+                    {activeItems >= 3
+                      ? "You have reached the maximum of 3 active items. Upgrade to Premium before publishing more pizzas!"
+                      : "Only approved and available items count toward your free plan limit."}
+                  </p>
+                </div>
+                <Link
+                  href="/dashboard/vendor/subscription"
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-[#172B25] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#29483A]"
+                >
+                  <Sparkles size={14} className="text-[#D6B47C]" />
+                  Upgrade to Premium
+                </Link>
+              </div>
+            )}
 
             {/* Search & Filters */}
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
@@ -425,9 +530,38 @@ export default function VendorMenuPage() {
                     </div>
 
                     <div className="p-5">
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#8A887B]">
-                        {item.category}
-                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[10px] font-bold uppercase tracking-wider text-[#8A887B]">
+                          {item.category}
+                        </p>
+
+                        {item.status === "approved" && (
+                          <button
+                            type="button"
+                            onClick={() => toggleAvailability(item)}
+                            disabled={togglingId === item._id}
+                            title={
+                              item.isAvailable
+                                ? "Click to deactivate item"
+                                : "Click to activate item"
+                            }
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold transition ${
+                              item.isAvailable
+                                ? "bg-emerald-100 text-emerald-800 hover:bg-emerald-200"
+                                : "bg-gray-100 text-gray-700 hover:bg-gray-200"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                item.isAvailable
+                                  ? "bg-emerald-600 animate-pulse"
+                                  : "bg-gray-400"
+                              }`}
+                            />
+                            {item.isAvailable ? "Active" : "Inactive"}
+                          </button>
+                        )}
+                      </div>
 
                       <div className="mt-2 flex items-start justify-between gap-3">
                         <h3 className="font-bold text-[#172B25]">
@@ -500,6 +634,20 @@ export default function VendorMenuPage() {
                 <X size={18} />
               </button>
             </div>
+
+            {/* Free Plan limit warning */}
+            {!editingItem && !isPremium && activeItems >= 3 && (
+              <div className="mx-5 sm:mx-6 mt-4 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
+                <AlertTriangle size={18} className="mt-0.5 shrink-0 text-amber-700" />
+                <div>
+                  <p className="font-bold">Free Plan Limit Reached (3 active items)</p>
+                  <p className="mt-0.5 text-amber-800 leading-relaxed">
+                    You can still submit this item for approval, but it will be saved as inactive.
+                    Upgrade to Premium to publish more than 3 active pizzas!
+                  </p>
+                </div>
+              </div>
+            )}
 
             <form onSubmit={handleSubmit} className="space-y-4 p-5 sm:p-6">
               <div>
