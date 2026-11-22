@@ -9,7 +9,6 @@ import {
   Users,
   Store,
   CreditCard,
-  Settings,
   LogOut,
   Bell,
   Search,
@@ -67,11 +66,6 @@ const navigation = [
     label: "Transactions",
     href: "/dashboard/admin/transactions",
     icon: CreditCard,
-  },
-  {
-    label: "Settings",
-    href: "/dashboard/admin/settings",
-    icon: Settings,
   },
 ];
 
@@ -510,7 +504,7 @@ export default function AdminDashboardPage() {
                               {item.name}
                             </p>
                             <p className="mt-1 truncate text-xs text-[#938E80]">
-                              {item.category} · ৳{item.price} · {formatDate(item.createdAt)}
+                              {item.category} · ${item.price} · {formatDate(item.createdAt)}
                             </p>
                           </div>
                         </div>

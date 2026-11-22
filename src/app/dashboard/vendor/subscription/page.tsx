@@ -183,7 +183,7 @@ export default function VendorSubscriptionPage() {
     : null;
 
   return (
-    <div className="min-h-screen bg-[#F2EBDD] text-[#24352C]">
+    <div className="min-h-screen bg-[#F7F5EF] text-[#24352C]">
       <div className="flex min-h-screen max-w-[1600px] flex-col lg:flex-row">
         <VendorSidebar />
 

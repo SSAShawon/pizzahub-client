@@ -328,7 +328,7 @@ export default function CustomerOrdersPage() {
                       <div>
                         <p className="text-xs text-[#858174]">Total Price</p>
                         <p className="mt-1 text-sm font-bold text-[#29483A]">
-                          ৳{Number(order.totalPrice).toFixed(2)}
+                          ${Number(order.totalPrice).toFixed(2)}
                         </p>
                       </div>
 

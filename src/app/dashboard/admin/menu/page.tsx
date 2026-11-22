@@ -665,7 +665,7 @@ export default function AdminMenuPage() {
                       </div>
 
                       <div className="absolute bottom-4 right-4 rounded-xl bg-[#172B25]/90 px-3 py-2 text-sm font-bold text-white backdrop-blur-sm">
-                        ৳{item.price}
+                        ${item.price}
                       </div>
                     </div>
 

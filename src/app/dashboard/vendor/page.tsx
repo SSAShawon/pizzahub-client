@@ -58,7 +58,7 @@ const statusStyles: Record<string, string> = {
 };
 
 const formatPrice = (price: number) => {
-  return `৳${Number(price || 0).toLocaleString("en-BD", {
+  return `$${Number(price || 0).toLocaleString("en-BD", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })}`;

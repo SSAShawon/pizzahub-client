@@ -251,7 +251,6 @@ export default function CustomerDashboard() {
         {/* Main Dashboard Grid */}
         <div className="mt-10 grid grid-cols-1 gap-7 lg:grid-cols-3">
           {/* Recent Orders */}
-          {/* Recent Orders */}
           <div className="rounded-2xl border border-[#DED8C9] bg-white p-6 shadow-sm lg:col-span-2">
             <div className="flex items-center justify-between gap-3">
               <div>
@@ -263,9 +262,17 @@ export default function CustomerDashboard() {
                 </h2>
               </div>
 
-              <span className="rounded-full bg-[#E8EDE5] px-3 py-1.5 text-xs font-semibold text-[#42634D]">
-                {orders.length} Orders
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="rounded-full bg-[#E8EDE5] px-3 py-1.5 text-xs font-semibold text-[#42634D]">
+                  {orders.length} Orders
+                </span>
+                <Link
+                  href="/dashboard/customer/orders"
+                  className="text-xs font-semibold text-[#42634D] underline hover:text-[#172B25]"
+                >
+                  View All
+                </Link>
+              </div>
             </div>
 
             {ordersLoading ? (
@@ -331,7 +338,7 @@ export default function CustomerDashboard() {
                       </p>
 
                       <p className="mt-2 text-sm font-bold text-[#172B25]">
-                        ৳{Number(order.totalPrice).toFixed(2)}
+                        ${Number(order.totalPrice).toFixed(2)}
                       </p>
 
                       <p className="mt-1 text-xs text-[#858174]">
@@ -396,7 +403,10 @@ export default function CustomerDashboard() {
                 />
               </Link>
 
-              <div className="flex cursor-not-allowed items-center gap-3 rounded-xl border border-[#DED8C9] p-4 opacity-70">
+              <Link
+                href="/dashboard/customer/orders"
+                className="group flex items-center gap-3 rounded-xl border border-[#DED8C9] p-4 transition hover:border-[#71866B] hover:bg-[#FBF8F1]"
+              >
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F2EBDD] text-[#A08050]">
                   <ShoppingBag size={20} />
                 </div>
@@ -404,12 +414,15 @@ export default function CustomerDashboard() {
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-[#29483A]">My Orders</p>
                   <p className="mt-1 text-xs text-[#858174]">
-                    Order history coming soon
+                    View your order history
                   </p>
                 </div>
 
-                <Clock3 size={17} className="text-[#A08050]" />
-              </div>
+                <ChevronRight
+                  size={18}
+                  className="text-[#858174] transition group-hover:translate-x-1"
+                />
+              </Link>
 
               <div className="flex cursor-not-allowed items-center gap-3 rounded-xl border border-[#DED8C9] p-4 opacity-70">
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#F8E8E9] text-[#B66D78]">

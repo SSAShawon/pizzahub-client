@@ -20,6 +20,7 @@ import {
   RefreshCw,
   ShoppingBag,
   Store,
+  User,
   XCircle,
 } from "lucide-react";
 
@@ -312,7 +313,7 @@ export default function VendorOrdersPage() {
                 },
                 {
                   title: "Accepted Order Value",
-                  value: `৳${totalRevenue.toFixed(2)}`,
+                  value: `$${totalRevenue.toFixed(2)}`,
                   icon: Package,
                   color: "bg-[#F4EBDD] text-[#A08050]",
                 },
@@ -516,7 +517,7 @@ export default function VendorOrdersPage() {
                                 Total Amount
                               </p>
                               <p className="mt-1 text-sm font-bold text-[#172B25]">
-                                ৳{Number(order.totalPrice).toFixed(2)}
+                                ${Number(order.totalPrice).toFixed(2)}
                               </p>
                             </div>
 
@@ -655,7 +656,7 @@ export default function VendorOrdersPage() {
                     Quantity: {selectedOrder.quantity}
                   </p>
                   <p className="mt-1 text-sm font-bold text-[#172B25]">
-                    ৳{Number(selectedOrder.totalPrice).toFixed(2)}
+                    ${Number(selectedOrder.totalPrice).toFixed(2)}
                   </p>
                 </div>
               </div>
@@ -668,7 +669,7 @@ export default function VendorOrdersPage() {
 
                 <div className="space-y-3 text-sm">
                   <p className="flex items-center gap-3 text-[#42634D]">
-                    <Store size={16} />
+                    <User size={16} />
                     {selectedOrder.customerName}
                   </p>
 
