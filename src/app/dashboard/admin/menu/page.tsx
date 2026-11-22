@@ -318,13 +318,6 @@ export default function AdminMenuPage() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        if (response.status === 409 || data.code === "ACTIVE_ORDERS_EXIST") {
-          throw new Error(
-            data.message ||
-              "This item has pending or accepted orders. Deactivate it instead of deleting it.",
-          );
-        }
-
         throw new Error(data.message || "Unable to delete this menu item.");
       }
 
