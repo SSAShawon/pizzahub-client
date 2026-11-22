@@ -7,11 +7,11 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowRight,
+  Crown,
   Flame,
   Leaf,
   ShoppingBag,
   Pizza,
-  Store,
 } from "lucide-react";
 
 import { authClient } from "@/lib/auth-client";
@@ -29,6 +29,7 @@ type MenuItem = {
     name: string;
     restaurantName: string;
     restaurantAddress: string;
+    isPremium?: boolean;
   };
 };
 
@@ -50,7 +51,9 @@ export default function FeaturedPizzas() {
         setLoading(true);
         setError("");
 
-        const response = await fetch("/api/menu/public", {
+        // Fetch a wider pool so Premium vendors can be placed first even when
+        // newer Free-vendor items would otherwise fill the featured slots.
+        const response = await fetch("/api/menu/public?limit=50", {
           cache: "no-store",
         });
 
@@ -65,7 +68,15 @@ export default function FeaturedPizzas() {
             item.status === "approved" && item.isAvailable === true,
         );
 
-        setPizzas(availablePizzas.slice(0, 6));
+        // Premium vendors are featured first. Array.prototype.sort is stable,
+        // so the existing order is preserved within each group.
+        const premiumFirst = [...availablePizzas].sort(
+          (a, b) =>
+            Number(b.vendor?.isPremium === true) -
+            Number(a.vendor?.isPremium === true),
+        );
+
+        setPizzas(premiumFirst.slice(0, 6));
       } catch (err) {
         console.error("Featured Pizzas Error:", err);
 
@@ -217,6 +228,16 @@ export default function FeaturedPizzas() {
                       {pizza.category}
                     </span>
                   </div>
+
+                  {/* Premium Vendor Badge */}
+                  {pizza.vendor?.isPremium === true && (
+                    <div className="absolute right-5 top-5">
+                      <span className="inline-flex items-center gap-1.5 rounded-sm bg-[#C69B62] px-3 py-2 text-[9px] font-bold uppercase tracking-[1.8px] text-[#172B25] shadow-sm">
+                        <Crown size={12} strokeWidth={2.4} />
+                        Premium
+                      </span>
+                    </div>
+                  )}
 
                   {/* Card Number */}
                   <div className="absolute bottom-4 right-5 flex size-10 items-center justify-center rounded-full border border-white/50 bg-[#172B25]/40 font-serif text-sm text-white backdrop-blur-sm">
